@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>محاسبه دونگ - وحید شریف</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  body { font-family: Tahoma,sans-serif; direction: rtl; background:#f0f2f5; margin:0; padding:10px; }
+  h2,h3,h4{ color:#2f3640; margin-bottom:8px; }
+  .box { background:#fff; border-radius:10px; padding:15px; margin:10px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.1);}
+  label { font-weight:500; }
+  input[type=text], input[type=number]{ padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px; width:100%; box-sizing:border-box; }
+  input:focus{ outline:none; border-color:#00a8ff; }
+  button{ background:#00a8ff; color:#fff; border:none; border-radius:8px; padding:10px 20px; cursor:pointer; margin-top:10px; width:100%; font-size:16px; }
+  button:hover{ background:#0097e6; }
+  .hidden{ display:none; }
+  .summary, .table-container { background:#f1f2f6; padding:10px; border-radius:8px; margin-bottom:10px; overflow-x:auto; }
+  .order-input{ display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+  .order-input input{ flex:1; min-width:120px; }
+  table{ width:100%; border-collapse:collapse; margin-top:8px; min-width:400px; }
+  th,td{ padding:6px; text-align:center; border-bottom:1px solid #ccc; }
+  th{ background:#00a8ff; color:#fff; }
+  .bar-container{ background:#ddd; border-radius:6px; overflow:hidden; height:22px; margin:6px 0; }
+  .bar{ height:22px; background:#00a8ff; text-align:right; padding-right:5px; color:#fff; line-height:22px; font-size:14px; }
+  .note { background:#fff8dc; border:1px solid #f1c40f; padding:10px; border-radius:6px; margin:10px 0; font-size:14px; line-height:1.6; }
+  @media (max-width:600px){ 
+    body{ padding:5px; }
+    h2,h3,h4{ font-size:16px; }
+    button{ font-size:14px; padding:8px 10px; }
+    .order-input{ flex-direction:column; align-items:flex-start; }
+    .order-input input{ width:100%; margin-top:4px; }
+    table{ font-size:12px; }
+    .bar{ font-size:12px; }
+  }
+</style>
+</head>
+<body>
+
+<h2>💰 محاسبه دونگ  </h2>
+
+<div id="step1" class="box">
+  <label>تعداد نفرات: </label>
+  <input type="number" id="numTravelers" min="1" placeholder="مثلاً 5">
+  <button onclick="addTravelerInputs()">ثبت</button>
+  <div id="travelerNames" style="margin-top:12px;"></div>
+  <button onclick="goToStep2()" class="hidden" id="toStep2Btn">ادامه ➡️</button>
+</div>
+
+<div id="step2" class="box hidden">
+  <h3>🧾 مادرخرج‌ها</h3>
+  <div id="motherExpenses"></div>
+  <button onclick="goToStep3()">ادامه ➡️</button>
+</div>
+
+<div id="step3" class="box hidden">
+  <h3>🍽️ سفارش غذا</h3>
+  <div id="motherSummary" class="summary"></div>
+  <div id="equalShareNote"></div> <!-- نمایش دونگ مساوی -->
+  <div id="orders"></div>
+  <button onclick="calculate()">محاسبه نهایی ✅</button>
+</div>
+
+<div id="result" class="box hidden">
+  <h3>📊 نتیجه</h3>
+  <div id="output" class="summary"></div>
+  <div id="bars"></div>
+</div>
+
+<script>
+let travelers=[];
+
+function addTravelerInputs(){
+  const num=parseInt(document.getElementById("numTravelers").value);
+  const container=document.getElementById("travelerNames");
+  container.innerHTML=""; travelers=[];
+  for(let i=0;i<num;i++){
+    container.innerHTML+=`<div class="order-input">نام فرد ${i+1}: <input type="text" id="traveler${i}" placeholder="نام فرد"></div>`;
+  }
+  document.getElementById("toStep2Btn").classList.remove("hidden");
+}
+
+function goToStep2(){
+  const num=parseInt(document.getElementById("numTravelers").value);
+  travelers=[];
+  for(let i=0;i<num;i++){
+    const name=document.getElementById(`traveler${i}`).value||`فرد ${i+1}`;
+    travelers.push({name:name,expense:0,food:0,isMother:false,balance:0});
+  }
+  document.getElementById("step1").classList.add("hidden");
+  document.getElementById("step2").classList.remove("hidden");
+  renderMotherExpenses();
+}
+
+function renderMotherExpenses(){
+  const container=document.getElementById("motherExpenses"); container.innerHTML="";
+  travelers.forEach((t,i)=>{
+    container.innerHTML+=`<div class="order-input">
+      <label><input type="checkbox" id="isMother${i}" onchange="toggleMother(${i})"> ${t.name}</label>
+      <input type="number" id="expense${i}" placeholder="هزینه" class="hidden">
+    </div>`;
+  });
+}
+
+function toggleMother(i){
+  const checkBox=document.getElementById(`isMother${i}`);
+  const expenseInput=document.getElementById(`expense${i}`);
+  if(checkBox.checked){ expenseInput.classList.remove("hidden"); travelers[i].isMother=true; }
+  else{ expenseInput.classList.add("hidden"); travelers[i].isMother=false; travelers[i].expense=0; }
+}
+
+function goToStep3(){
+  travelers.forEach((t,i)=>{ if(t.isMother) travelers[i].expense=parseFloat(document.getElementById(`expense${i}`).value)||0; });
+  const motherSummary=document.getElementById("motherSummary");
+  let summary="<h4>💵 مادرخرج‌ها:</h4>";
+  travelers.forEach(t=>{ if(t.isMother) summary+=`<p>${t.name}: ${t.expense} تومان</p>`; });
+  motherSummary.innerHTML=summary;
+
+  // محاسبه دونگ مساوی
+  let totalMother=travelers.filter(t=>t.isMother).reduce((sum,t)=>sum+t.expense,0);
+  let equalShare=(totalMother/travelers.length).toFixed(0);
+  document.getElementById("equalShareNote").innerHTML=
+    `<div class="note">📢 دونگ مساوی افراد به شرح ذیل است: هر نفر باید <strong>${equalShare} تومان</strong> پرداخت کند.</div>`;
+
+  const container=document.getElementById("orders"); container.innerHTML="";
+  travelers.forEach((t,i)=>{
+    container.innerHTML+=`<div class="order-input">${t.name} - سفارش غذا: <input type="number" id="food${i}" placeholder="هزینه غذا"></div>`;
+  });
+  document.getElementById("step2").classList.add("hidden");
+  document.getElementById("step3").classList.remove("hidden");
+}
+
+function calculate(){
+  travelers.forEach((t,i)=>{ travelers[i].food=parseFloat(document.getElementById(`food${i}`).value)||0; });
+  travelers.forEach(t=>t.balance=t.expense-t.food);
+  let debtors=travelers.filter(t=>t.balance<0).map(t=>({name:t.name,amount:-t.balance}));
+  let creditors=travelers.filter(t=>t.balance>0).map(t=>({name:t.name,amount:t.balance}));
+  let settlements=[],i=0,j=0;
+  while(i<debtors.length && j<creditors.length){
+    let debtor=debtors[i],creditor=creditors[j],amount=Math.min(debtor.amount,creditor.amount);
+    settlements.push(`${debtor.name} باید ${amount} تومان به ${creditor.name} پرداخت کند`);
+    debtor.amount-=amount; creditor.amount-=amount;
+    if(debtor.amount===0)i++; if(creditor.amount===0)j++;
+  }
+
+  let totalMother=travelers.filter(t=>t.isMother).reduce((sum,t)=>sum+t.expense,0);
+  let totalFood=travelers.reduce((sum,t)=>sum+t.food,0);
+
+  let output=`<p>🔹 هزینه مادرخرج‌ها: ${totalMother} تومان</p>`;
+  output+=`<p>🔹 مجموع سفارش غذاها: ${totalFood} تومان</p>`;
+  output+="<hr><h4>جدول جزئیات:</h4><div class='table-container'><table><tr><th>نام</th><th>سفارش</th><th>پرداخت</th><th>وضعیت</th></tr>";
+  travelers.forEach(t=>{
+    let status=t.balance>0?`طلبکار ${t.balance} تومان`:t.balance<0?`بدهکار ${-t.balance} تومان`:"تسویه شده";
+    output+=`<tr><td>${t.name}</td><td>${t.food}</td><td>${t.expense}</td><td>${status}</td></tr>`;
+  });
+  output+="</table></div><hr><h4>تسویه نهایی:</h4>";
+  if(settlements.length===0) output+="<p>همه تسویه شده‌اند ✅</p>"; else settlements.forEach(s=>output+=`<p>${s}</p>`);
+  document.getElementById("output").innerHTML=output;
+
+  // نوار سهم هر نفر
+  const bars=document.getElementById("bars"); bars.innerHTML="<h4>💹 سهم هر نفر (مادرخرج+سفارش):</h4>";
+  const maxValue=Math.max(...travelers.map(t=>t.expense+t.food));
+  travelers.forEach(t=>{
+    const width=Math.round((t.expense+t.food)/maxValue*100);
+    bars.innerHTML+=`<div>${t.name}</div><div class="bar-container"><div class="bar" style="width:${width}%">${t.expense+t.food}</div></div>`;
+  });
+
+  document.getElementById("result").classList.remove("hidden");
+}
+</script>
+
+</body>
+</html>
